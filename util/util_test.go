@@ -6,7 +6,6 @@ import (
 	"io"
 	"net"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -272,60 +271,48 @@ func TestResolveTargetIPsPreservesCandidatesAndDoesNotFallback(t *testing.T) {
 	}
 }
 
-func TestLookupAddrWithContextUsesCache(t *testing.T) {
-	oldResolver := rdnsResolver
-	rdnsResolver = fakeAddrLookupResolver{
+func TestPTRResolverUsesCache(t *testing.T) {
+	resolver := &PTRResolver{resolver: fakeAddrLookupResolver{
 		lookup: func(context.Context, string) ([]string, error) {
 			t.Fatal("resolver should not be called when cache is warm")
 			return nil, nil
 		},
-	}
-	defer func() { rdnsResolver = oldResolver }()
+	}}
+	resolver.cache.Store("1.1.1.1", "cached.example.")
 
-	rDNSCache = sync.Map{}
-	rDNSCache.Store("1.1.1.1", "cached.example.")
-
-	names, err := LookupAddrWithContext(context.Background(), "1.1.1.1")
+	names, err := resolver.LookupAddr(context.Background(), "1.1.1.1")
 	require.NoError(t, err)
 	require.Equal(t, []string{"cached.example."}, names)
 }
 
-func TestLookupAddrWithContextStoresResultInCache(t *testing.T) {
-	oldResolver := rdnsResolver
-	rdnsResolver = fakeAddrLookupResolver{
+func TestPTRResolverStoresResultInCache(t *testing.T) {
+	resolver := &PTRResolver{resolver: fakeAddrLookupResolver{
 		lookup: func(context.Context, string) ([]string, error) {
 			return []string{"resolver.example."}, nil
 		},
-	}
-	defer func() { rdnsResolver = oldResolver }()
+	}}
 
-	rDNSCache = sync.Map{}
-
-	names, err := LookupAddrWithContext(context.Background(), "1.1.1.1")
+	names, err := resolver.LookupAddr(context.Background(), "1.1.1.1")
 	require.NoError(t, err)
 	require.Equal(t, []string{"resolver.example."}, names)
 
-	cached, ok := rDNSCache.Load("1.1.1.1")
+	cached, ok := resolver.cache.Load("1.1.1.1")
 	require.True(t, ok)
 	require.Equal(t, "resolver.example.", cached)
 }
 
-func TestLookupAddrWithContextReturnsContextCanceled(t *testing.T) {
-	oldResolver := rdnsResolver
-	rdnsResolver = fakeAddrLookupResolver{
+func TestPTRResolverReturnsContextCanceled(t *testing.T) {
+	resolver := &PTRResolver{resolver: fakeAddrLookupResolver{
 		lookup: func(ctx context.Context, addr string) ([]string, error) {
 			<-ctx.Done()
 			return nil, ctx.Err()
 		},
-	}
-	defer func() { rdnsResolver = oldResolver }()
-
-	rDNSCache = sync.Map{}
+	}}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
 	start := time.Now()
-	_, err := LookupAddrWithContext(ctx, "1.1.1.1")
+	_, err := resolver.LookupAddr(ctx, "1.1.1.1")
 	require.Error(t, err)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("LookupAddrWithContext error = %v, want context.Canceled", err)

@@ -28,8 +28,8 @@ func TestResolverMapping(t *testing.T) {
 			t.Errorf("ResolverForDot(%q).PreferGo = false, want true", name)
 		}
 	}
-	// 空字符串 / 未知值返回 nil（表示系统默认）
-	for _, name := range []string{"", "unknown", "xxx"} {
+	// 空字符串及格式错误的自定义地址不能构造 DoT resolver。
+	for _, name := range []string{"", "tls://", "dns.example:"} {
 		if r := ResolverForDot(name); r != nil {
 			t.Errorf("ResolverForDot(%q) = %v, want nil", name, r)
 		}

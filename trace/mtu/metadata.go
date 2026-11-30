@@ -12,7 +12,7 @@ import (
 
 const mtuTimeoutGeoSource = "timeout"
 
-var mtuLookupAddr = util.LookupAddrWithContext
+var mtuLookupAddr = (*util.PTRResolver).LookupAddr
 
 type mtuGeoLookupResult struct {
 	geo *ipgeo.IPGeoData
@@ -33,7 +33,7 @@ func enrichHopMetadata(ctx context.Context, cfg Config, hop Hop) (Hop, bool) {
 	rDNSStarted := cfg.RDNS && updated.Hostname == ""
 	var rDNSCh <-chan []string
 	if rDNSStarted {
-		rDNSCh = startMTUPTRLookup(ctx, ipStr)
+		rDNSCh = startMTUPTRLookup(ctx, ipStr, cfg.PTRResolver)
 	}
 
 	updated = waitForMTUGeoAndPTR(ctx, cfg, updated, geoCh, rDNSStarted, rDNSCh)
@@ -47,11 +47,11 @@ func shouldFetchHopMetadata(cfg Config, hop Hop) bool {
 	return cfg.IPGeoSource != nil || cfg.RDNS
 }
 
-func startMTUPTRLookup(ctx context.Context, ipStr string) <-chan []string {
+func startMTUPTRLookup(ctx context.Context, ipStr string, resolver *util.PTRResolver) <-chan []string {
 	ch := make(chan []string, 1)
 	lookupAddr := mtuLookupAddr
 	go func() {
-		ptrs, err := lookupAddr(ctx, ipStr)
+		ptrs, err := lookupAddr(resolver, ctx, ipStr)
 		if err != nil {
 			ch <- nil
 			return

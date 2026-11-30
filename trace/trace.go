@@ -57,6 +57,7 @@ type Config struct {
 	GeoLookupOffset  int
 	RDNS             bool
 	AlwaysWaitRDNS   bool
+	PTRResolver      *util.PTRResolver
 	PacketInterval   int
 	TTLInterval      int
 	Lang             string
@@ -1338,8 +1339,8 @@ func lookupGeoWithRetry(c Config, _ string, query string, dn42 bool) (*ipgeo.IPG
 	return nil, lastErr
 }
 
-func lookupPTR(ctx context.Context, ipStr string) []string {
-	ptrs, err := util.LookupAddrWithContext(ctx, ipStr)
+func lookupPTR(ctx context.Context, ipStr string, resolver *util.PTRResolver) []string {
+	ptrs, err := resolver.LookupAddr(ctx, ipStr)
 	if err != nil {
 		return nil
 	}
@@ -1355,11 +1356,11 @@ func applyPTRResult(h *Hop, ptrs []string) {
 	}
 }
 
-func startPTRLookup(ctx context.Context, ipStr string) <-chan []string {
+func startPTRLookup(ctx context.Context, ipStr string, resolver *util.PTRResolver) <-chan []string {
 	rDNSCh := make(chan []string, 1)
 	go func() {
 		select {
-		case rDNSCh <- lookupPTR(ctx, ipStr):
+		case rDNSCh <- lookupPTR(ctx, ipStr, resolver):
 		default:
 		}
 	}()
@@ -1369,7 +1370,7 @@ func startPTRLookup(ctx context.Context, ipStr string) <-chan []string {
 func (h *Hop) resolveDN42Metadata(c Config, ipStr string) error {
 	combined := ipStr
 	if c.RDNS && h.Hostname == "" {
-		applyPTRResult(h, lookupPTR(c.Context, ipStr))
+		applyPTRResult(h, lookupPTR(c.Context, ipStr, c.PTRResolver))
 		if h.Hostname != "" {
 			combined = ipStr + "," + h.Hostname
 		}
@@ -1461,7 +1462,7 @@ func (h *Hop) fetchIPData(c Config) error {
 	rDNSStarted := c.RDNS && h.Hostname == ""
 	var rDNSCh <-chan []string
 	if rDNSStarted {
-		rDNSCh = startPTRLookup(c.Context, ipStr)
+		rDNSCh = startPTRLookup(c.Context, ipStr, c.PTRResolver)
 	}
 	return h.waitForGeoAndPTR(c, ipGeoCh, rDNSStarted, rDNSCh)
 }

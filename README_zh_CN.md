@@ -473,6 +473,17 @@ nexttrace --udp --port 5353 1.0.0.1
 nexttrace --tcp --source-port 14514 www.bing.com
 ```
 
+#### 探测使用的 DNS
+
+`--dot-server` 为目标域名、逐跳 PTR 和 GeoIP 服务域名指定 DoT 服务器。支持 `dnssb`、`aliyun`、`dnspod`、`google`、`cloudflare`，也可填写域名或 IP，默认端口为 853。IPv6 地址带端口时用方括号。服务器证书需匹配所填域名或 IP，并受系统信任。
+
+```shell
+nexttrace -a --dot-server dns.corp.example router.corp.example
+nexttrace -a --dot-server '[fd00::53]:8853' 10.0.0.1
+```
+
+默认按 Go 的系统解析策略查询。分域 DNS 环境需要将对应的反向区域（`in-addr.arpa` 或 `ip6.arpa`）交给内网 DNS。Linux 发布包使用 `/etc/resolv.conf` 指定的解析服务，可由 `127.0.0.53` 上的 systemd-resolved 处理分流。显式 DoT 反查失败时，该跳只显示 IP。GeoIP 域名查询可以回退到系统 DNS。
+
 #### `NextTrace` 也支持独立 DNS 客户端模式
 
 完整版 `nexttrace` 通过 NextTrace 自有 adapter 组合 [natesales/q v0.19.12](https://github.com/natesales/q/releases/tag/v0.19.12) 的公开子包，提供兼容 q 使用方式的 DNS 客户端。`-l` / `--dns` 必须作为第一个参数；其后的参数使用 q 风格的 flags 与位置参数。
@@ -944,8 +955,7 @@ usage: nexttrace [-h|--help] [-4|--ipv4] [-6|--ipv6] [-T|--tcp] [-U|--udp]
                  "<value>"] [--listen "<value>"] [--deploy-token "<value>"]
                  [--mcp] [--deploy] [-z|--send-time <integer>] [-i|--ttl-time
                  <integer>] [--timeout <integer>] [--psize <integer>] [-Q|--tos
-                 <integer>] [--dot-server
-                 (dnssb|aliyun|dnspod|google|cloudflare)] [-g|--language
+                 <integer>] [--dot-server "<value>"] [-g|--language
                  (en|cn)] [-C|--no-color] [--from "<value>"] [-t|--mtr] [--no-mtr-summary]
                  [-r|--report] [-w|--wide] [--show-ips] [--mtr-columns <string>] [-y|--ipinfo <integer>]
                  [--mtr-record "<value>"] [--file "<value>"] [TARGET "<value>"]
@@ -1068,8 +1078,9 @@ Arguments:
   -Q  --tos                          Set the full 8-bit IP type-of-service /
                                      traffic class [0-255]: DSCP*4+ECN (DSCP
                                      46, ECN 0 = 184). Default: 0
-      --dot-server                   Use DoT Server for DNS Parse [dnssb,
-                                     aliyun, dnspod, google, cloudflare]
+      --dot-server                   DoT resolver (dnssb, aliyun, dnspod,
+                                     google, cloudflare, or host[:port],
+                                     default port 853) for target, PTR and GeoIP DNS
   -g  --language                     Choose the language for displaying [en,
                                      cn]. Default: cn
   -C  --no-color                     Disable Colorful Output

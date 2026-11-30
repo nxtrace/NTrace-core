@@ -1345,7 +1345,7 @@ func marshalTraceMapPayload(res *trace.Result) ([]byte, error) {
 	})
 }
 
-func finalizeTraceResult(ctx context.Context, res *trace.Result, outputPlan *traceOutputPlan, tableClearScreen, routePath bool, dstIP net.IP, disableMaptrace bool, dataOrigin string) {
+func finalizeTraceResult(cfg trace.Config, res *trace.Result, outputPlan *traceOutputPlan, tableClearScreen, routePath, disableMaptrace bool, dataOrigin string) {
 	if outputPlan == nil {
 		outputPlan = &traceOutputPlan{mode: traceOutputRealtime}
 	}
@@ -1353,7 +1353,7 @@ func finalizeTraceResult(ctx context.Context, res *trace.Result, outputPlan *tra
 		printer.TracerouteTablePrinter(res, tableClearScreen)
 	}
 	if routePath {
-		reporter.New(res, dstIP.String()).Print()
+		reporter.NewWithConfig(res, cfg.DstIP.String(), cfg).Print()
 	}
 	if err := outputPlan.printStopReason(res.StopReason); err != nil {
 		log.Printf("print trace stop reason: %v", err)
@@ -1365,7 +1365,7 @@ func finalizeTraceResult(ctx context.Context, res *trace.Result, outputPlan *tra
 		return
 	}
 	if !disableMaptrace && supportsMapTrace(dataOrigin) {
-		url, err := tracemap.GetMapUrlWithContext(ctx, string(r))
+		url, err := tracemap.GetMapUrlWithContext(cfg.Context, string(r))
 		if err != nil {
 			fmt.Println(err)
 			return
@@ -1468,8 +1468,7 @@ func Execute() {
 	timeout := parser.Int("", "timeout", &argparse.Options{Default: 3000, Help: buildTimeoutHelp()})
 	packetSize := parser.Int("", "psize", &argparse.Options{Help: buildPayloadSizeHelp()})
 	tos := parser.Int("Q", "tos", &argparse.Options{Default: 0, Help: buildTOSHelp()})
-	dot := parser.Selector("", "dot-server", []string{"dnssb", "aliyun", "dnspod", "google", "cloudflare"}, &argparse.Options{
-		Help: "Use DoT Server for DNS Parse [dnssb, aliyun, dnspod, google, cloudflare]"})
+	dot := parser.String("", "dot-server", &argparse.Options{Help: util.DoTServerHelp + " for target, PTR and GeoIP DNS"})
 	lang := parser.Selector("g", "language", []string{"en", "cn"}, &argparse.Options{Default: "cn",
 		Help: "Choose the language for displaying [en, cn]"})
 	noColor := parser.Flag("C", "no-color", &argparse.Options{Help: "Disable Colorful Output"})
@@ -1500,6 +1499,11 @@ func Execute() {
 		}
 		fmt.Print(sanitizeUsagePositionalArgs(parser.Usage(err)))
 		return
+	}
+	*dot, err = util.NormalizeDoTServer(*dot)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "--dot-server:", err)
+		os.Exit(2)
 	}
 	fwmarkSet := parsedFlag(parser, "fwmark")
 	mark, markErr := parseFWMark(*fwmark, fwmarkSet)
@@ -1839,6 +1843,7 @@ func Execute() {
 			trace.CachedGeoSource(ipgeo.GetSourceDescriptorWithGeoDNS(*dataOrigin, *dot)),
 			*lang,
 		)
+		conf.PTRResolver = util.NewPTRResolver(*dot)
 		if err := runStandaloneMTUMode(conf, *jsonPrint); err != nil {
 			if !errors.Is(err, context.Canceled) {
 				fmt.Println(err)
@@ -1905,6 +1910,7 @@ func Execute() {
 		Timeout:         time.Duration(*timeout) * time.Millisecond,
 	}
 	if *from != "" {
+		globalpingConfig.PTRResolver = util.NewPTRResolver(*dot)
 		globalpingDescriptor := ipgeo.GetSourceDescriptorWithGeoDNS(*dataOrigin, *dot)
 		globalpingConfig.IPGeoSource = trace.CachedGeoSource(globalpingDescriptor)
 		globalpingConfig.IPGeoDescriptor = func() ipgeo.SourceDescriptor { return globalpingDescriptor }
@@ -1989,6 +1995,7 @@ func Execute() {
 		*disableMPLS,
 	)
 	conf.Context = rootCtx
+	conf.PTRResolver = util.NewPTRResolver(*dot)
 	conf.FWMark, conf.FWMarkSet = mark, fwmarkSet
 	conf.SrcPort = sourceCfg.SrcPort
 
@@ -2019,7 +2026,7 @@ func Execute() {
 		return
 	}
 
-	finalizeTraceResult(rootCtx, res, outputPlan, stdoutIsTTY, *routePath, ip, *disableMaptrace, *dataOrigin)
+	finalizeTraceResult(conf, res, outputPlan, stdoutIsTTY, *routePath, *disableMaptrace, *dataOrigin)
 }
 
 type mtrRunMode int

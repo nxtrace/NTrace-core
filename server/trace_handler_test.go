@@ -202,6 +202,21 @@ func TestPrepareTrace_DoesNotForceLegacyInterval(t *testing.T) {
 	}
 }
 
+func TestWebTraceRejectsInvalidDoTBeforeLiteralTargetLookup(t *testing.T) {
+	previous := traceDomainLookupFn
+	t.Cleanup(func() { traceDomainLookupFn = previous })
+	traceDomainLookupFn = func(context.Context, string, string, string, bool) (net.IP, error) {
+		t.Fatal("invalid DoT server reached target lookup")
+		return nil, nil
+	}
+	_, code, err := prepareTrace(t.Context(), traceRequest{
+		Target: "127.0.0.1", DotServer: "https://resolver.invalid/dns-query", DisableRDNS: true,
+	})
+	if err == nil || code != http.StatusBadRequest {
+		t.Fatalf("prepareTrace returned status %d and error %v, want 400", code, err)
+	}
+}
+
 func TestResolveWebMTRHopInterval_DefaultsToOneSecond(t *testing.T) {
 	got := resolveWebMTRHopInterval(traceRequest{})
 	if got != time.Second {
@@ -222,6 +237,7 @@ func TestBuildTraceConfig_PropagatesSessionScopedFields(t *testing.T) {
 	cfg, err := buildTraceConfig(traceRequest{
 		SourceDevice: "en7",
 		DisableMPLS:  true,
+		DisableRDNS:  true,
 		DotServer:    "cloudflare",
 		PacketSize:   &packetSize,
 		TOS:          &tos,
@@ -235,6 +251,9 @@ func TestBuildTraceConfig_PropagatesSessionScopedFields(t *testing.T) {
 	}
 	if !cfg.DisableMPLS {
 		t.Fatal("buildTraceConfig DisableMPLS = false, want true")
+	}
+	if cfg.RDNS {
+		t.Fatal("explicit DoT enabled PTR despite disable_rdns")
 	}
 	if cfg.IPGeoSource == nil {
 		t.Fatal("buildTraceConfig IPGeoSource = nil, want wrapped source")
