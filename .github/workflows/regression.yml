@@ -116,7 +116,7 @@ jobs:
         include:
           - os: ubuntu-latest
             name: linux
-          - os: macos-15
+          - os: macos-26-intel
             name: macos
           - os: windows-latest
             name: windows

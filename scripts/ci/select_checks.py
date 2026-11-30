@@ -50,9 +50,9 @@ def classify(paths, rules, full=False):
 
 def platforms(selected):
     if any(selected[c] for c in ("go", "pty", "doctor")):
-        return ["windows-latest", "ubuntu-latest", "macos-15"]
+        return ["windows-latest", "ubuntu-latest", "macos-26-intel"]
     if selected["install"]:
-        return ["ubuntu-latest", "macos-15"]
+        return ["ubuntu-latest", "macos-26-intel"]
     return ["ubuntu-latest"]
 
 

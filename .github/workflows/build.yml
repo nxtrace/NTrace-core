@@ -221,14 +221,10 @@ jobs:
           if-no-files-found: error
 
   build-darwin:
-    name: build-darwin (${{ matrix.goarch }})
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-26-intel
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { goarch: amd64, runner: macos-26-intel }
-          - { goarch: arm64, runner: macos-15 }
+      matrix: { goarch: [ amd64, arm64 ] }
     env:
       GOTOOLCHAIN: go1.27.4
       CGO_ENABLED: 1
@@ -370,7 +366,7 @@ jobs:
 
   # Build Universal binaries for all flavors
   darwin-universal:
-    runs-on: macos-15
+    runs-on: macos-26-intel
     needs: [ build-darwin ]
     steps:
       - name: Download darwin slices (flatten)

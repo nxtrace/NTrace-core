@@ -115,8 +115,8 @@ class SelectionTests(unittest.TestCase):
         self.assertFalse(ci.matches("trace/README.md", "trace/**/*.go"))
 
     def test_only_needed_platforms_start(self):
-        all_platforms = ["windows-latest", "ubuntu-latest", "macos-15"]
-        install_platforms = ["ubuntu-latest", "macos-15"]
+        all_platforms = ["windows-latest", "ubuntu-latest", "macos-26-intel"]
+        install_platforms = ["ubuntu-latest", "macos-26-intel"]
         for path, want in (("scripts/test_mtr_columns_pty.py", all_platforms),
                            ("nt_install.sh", install_platforms),
                            ("internal/dnsclient/query.go", all_platforms),
