@@ -82,7 +82,10 @@ func CurrentGeoDNSResolver() string {
 }
 
 func normalizeGeoDNSResolver(dotServer string) string {
-	return strings.ToLower(strings.TrimSpace(dotServer))
+	if normalized, err := NormalizeDoTServer(dotServer); err == nil {
+		return normalized
+	}
+	return strings.TrimSpace(dotServer)
 }
 
 // SetGeoDNSFallback 设置 DoT 失败后是否回退系统 DNS，默认 true。
@@ -164,25 +167,6 @@ func releaseGeoDNSResolverScope() {
 func getGeoDNSConfig() (dotServer string, fallback bool) {
 	policy := CurrentGeoDNSPolicy()
 	return policy.Resolver(), policy.Fallback()
-}
-
-// ResolverForDot 根据 dotServer 名字返回对应的 *net.Resolver。
-// 空 / 未知名字返回 nil（表示"使用系统默认"）。
-func ResolverForDot(dotServer string) *net.Resolver {
-	switch dotServer {
-	case "dnssb":
-		return DNSSB()
-	case "aliyun":
-		return Aliyun()
-	case "dnspod":
-		return Dnspod()
-	case "google":
-		return Google()
-	case "cloudflare":
-		return Cloudflare()
-	default:
-		return nil
-	}
 }
 
 // LookupHostForGeo 执行"Geo 专用"DNS 查询。

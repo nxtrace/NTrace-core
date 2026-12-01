@@ -123,7 +123,7 @@ func registerDoctorFlags() (*flag.FlagSet, *doctorCLIFlags) {
 		fs.IntVar(&v.opts.Config.TOS, n, 0, "Requested TOS; application is not verified")
 	}
 	fs.IntVar(&v.timeout, "timeout", 5000, "Per-network-check timeout in milliseconds")
-	fs.StringVar(&v.opts.DotServer, "dot-server", "", "dnssb, aliyun, dnspod, google or cloudflare")
+	fs.StringVar(&v.opts.DotServer, "dot-server", "", util.DoTServerHelp)
 	for _, n := range []string{"g", "language"} {
 		fs.StringVar(&v.opts.Config.Lang, n, "cn", "cn or en")
 	}
@@ -188,11 +188,11 @@ func validateDoctorOptions(fs *flag.FlagSet, v *doctorCLIFlags) error {
 	if o.Config.Lang != "cn" && o.Config.Lang != "en" {
 		return errors.New("language must be cn or en")
 	}
-	switch o.DotServer {
-	case "", "dnssb", "aliyun", "dnspod", "google", "cloudflare":
-	default:
-		return errors.New("unsupported DoT resolver")
+	dotServer, err := util.NormalizeDoTServer(o.DotServer)
+	if err != nil {
+		return fmt.Errorf("--dot-server: %w", err)
 	}
+	o.DotServer = dotServer
 	o.Method = resolveTraceMethod(v.tcp, v.udp)
 	portSet := false
 	fs.Visit(func(f *flag.Flag) {

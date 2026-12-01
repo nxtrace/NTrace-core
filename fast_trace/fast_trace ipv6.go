@@ -10,6 +10,7 @@ import (
 	"github.com/fatih/color"
 
 	"github.com/nxtrace/NTrace-core/trace"
+	"github.com/nxtrace/NTrace-core/util"
 )
 
 //var pFastTracer ParamsFastTrace
@@ -49,6 +50,7 @@ func (f *FastTracer) tracert_v6(location string, ispCollection ISPCollection) {
 		ParallelRequests: 18,
 		RDNS:             f.ParamsFastTrace.RDNS,
 		AlwaysWaitRDNS:   f.ParamsFastTrace.AlwaysWaitRDNS,
+		PTRResolver:      util.NewPTRResolver(f.ParamsFastTrace.Dot),
 		PacketInterval:   100,
 		TTLInterval:      500,
 		IPGeoSource:      fastTraceGeoSource(f.ParamsFastTrace),

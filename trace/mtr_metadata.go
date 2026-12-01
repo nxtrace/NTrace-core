@@ -40,7 +40,7 @@ func lookupMTRHostMetadata(addr net.Addr, cfg Config) mtrMetadataPatch {
 	}
 
 	host := ""
-	ptrs := lookupMTRPTR(cfg.Context, ipStr)
+	ptrs := lookupMTRPTR(cfg.Context, ipStr, cfg.PTRResolver)
 	if len(ptrs) > 0 {
 		host = CanonicalHostname(ptrs[0])
 	}

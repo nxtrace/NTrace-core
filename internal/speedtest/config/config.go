@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/nxtrace/NTrace-core/internal/speedtest"
+	"github.com/nxtrace/NTrace-core/util"
 )
 
 const (
@@ -23,15 +24,6 @@ const (
 )
 
 var ErrHelp = errors.New("help requested")
-
-var allowedDotServers = map[string]bool{
-	"":           true,
-	"dnssb":      true,
-	"aliyun":     true,
-	"dnspod":     true,
-	"google":     true,
-	"cloudflare": true,
-}
 
 type Config struct {
 	Provider       string
@@ -68,7 +60,7 @@ Options:
   --json                        Output a single JSON document to stdout
   -g, --language LANG           Output language: cn or en
   -C, --no-color                Disable colorful output
-  --dot-server NAME             DoT server for endpoint discovery [dnssb, aliyun, dnspod, google, cloudflare]
+  --dot-server SERVER           DoT server for endpoint discovery (preset or host[:port], default port 853)
   -s, --source IP               Use source address for outgoing HTTP connections
   -D, --dev NAME                Resolve the source address from the specified device
 
@@ -109,7 +101,7 @@ func Load(args ...string) (*Config, error) {
 	fs.StringVar(&cfg.Language, "g", cfg.Language, "output language")
 	fs.BoolVar(&cfg.NoColor, "no-color", false, "disable color")
 	fs.BoolVar(&cfg.NoColor, "C", false, "disable color")
-	fs.StringVar(&cfg.DotServer, "dot-server", "", "dot server")
+	fs.StringVar(&cfg.DotServer, "dot-server", "", util.DoTServerHelp)
 	fs.StringVar(&cfg.SourceAddress, "source", "", "source address")
 	fs.StringVar(&cfg.SourceAddress, "s", "", "source address")
 	fs.StringVar(&cfg.SourceDevice, "dev", "", "source device")
@@ -130,7 +122,6 @@ func Load(args ...string) (*Config, error) {
 
 	cfg.Provider = strings.ToLower(strings.TrimSpace(cfg.Provider))
 	cfg.Language = speedtest.NormalizeLanguage(cfg.Language)
-	cfg.DotServer = strings.ToLower(strings.TrimSpace(cfg.DotServer))
 	cfg.SourceAddress = strings.TrimSpace(cfg.SourceAddress)
 	cfg.SourceDevice = strings.TrimSpace(cfg.SourceDevice)
 
@@ -157,9 +148,11 @@ func Load(args ...string) (*Config, error) {
 	if cfg.LatencyCount > 100 {
 		return nil, errors.New("--latency-count must be <= 100")
 	}
-	if !allowedDotServers[cfg.DotServer] {
-		return nil, fmt.Errorf("unsupported --dot-server %q", cfg.DotServer)
+	dotServer, err := util.NormalizeDoTServer(cfg.DotServer)
+	if err != nil {
+		return nil, fmt.Errorf("--dot-server: %w", err)
 	}
+	cfg.DotServer = dotServer
 	if cfg.EndpointIP != "" && net.ParseIP(cfg.EndpointIP) == nil {
 		return nil, fmt.Errorf("invalid endpoint IP %q", cfg.EndpointIP)
 	}

@@ -279,6 +279,7 @@ func prepareMTRJSON(ctx context.Context, opts *mtrJSONOptions, out *mtrJSONOutpu
 	*stage = "initialize"
 	cfg := &opts.Config
 	cfg.DstIP, cfg.Context = ip, ctx
+	cfg.PTRResolver = util.NewPTRResolver(opts.DotServer)
 	prepared, err := resolveCLIProbeSource(opts.Method, *cfg)
 	if err != nil {
 		return cleanup, err

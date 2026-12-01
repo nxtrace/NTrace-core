@@ -902,12 +902,11 @@ func TestFinalizeTraceResultRoutePathPrintsStopReason(t *testing.T) {
 		StopReason: &trace.StopReason{Hop: 5, Reason: trace.StopReasonDestination},
 	}
 	finalizeTraceResult(
-		context.Background(),
+		trace.Config{Context: context.Background(), DstIP: net.ParseIP("192.0.2.1")},
 		res,
 		&traceOutputPlan{mode: traceOutputRealtime},
 		false,
 		true,
-		net.ParseIP("192.0.2.1"),
 		true,
 		"disable-geoip",
 	)

@@ -42,7 +42,7 @@ Supported:
   "ipv6_only": false,
   "data_provider": "NextTrace-API|IP.SB|IPInfo|IPInfoLocal|IPInsight|ip-api.com|chunzhen|DN42|disable-geoip|ipdb.one",
   "pow_provider": "api.nxtrace.org|sakura",
-  "dot_server": "dnssb|aliyun|dnspod|google|cloudflare",
+  "dot_server": "dns.corp.example:853",
   "disable_rdns": false,
   "always_rdns": false,
   "disable_maptrace": true,
@@ -59,6 +59,8 @@ Supported:
 ```
 
 `NextTrace-API` is the canonical `data_provider` value for the official API. Requests that select the official API or one of its legacy aliases emit `NextTrace-API` in responses.
+
+`dot_server` accepts `dnssb`, `aliyun`, `dnspod`, `google`, `cloudflare`, or a custom hostname or IP with an optional port (default 853). The deployment host makes the TLS connection and validates the certificate against the supplied hostname or IP. Local traceroute, MTR, and MTU use this server for target, hop PTR, and GeoIP DNS queries. Speed uses it for endpoint discovery and GeoIP DNS.
 
 Output includes `target`, `resolved_ip`, `protocol`, `data_provider`, `language`, `hops[]`, `duration_ms`, and optional `stop_reason`.
 

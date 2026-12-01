@@ -202,7 +202,7 @@ func runFastTraceByChoice(ft FastTracer, choice string) {
 	}
 }
 
-func parseIPListLine(ctx context.Context, line string) (IpListElement, bool) {
+func parseIPListLine(ctx context.Context, line, dotServer string) (IpListElement, bool) {
 	parts := strings.SplitN(line, " ", 2)
 	if len(parts) == 0 {
 		return IpListElement{}, false
@@ -216,7 +216,7 @@ func parseIPListLine(ctx context.Context, line string) (IpListElement, bool) {
 
 	parsedIP := net.ParseIP(ip)
 	if parsedIP == nil {
-		netIP, err := util.DomainLookUpWithContext(ctx, ip, "all", "", true)
+		netIP, err := fastTraceDomainLookupFn(ctx, ip, "all", dotServer, true)
 		if err != nil {
 			fmt.Printf("Ignoring invalid IP: %s\n", ip)
 			return IpListElement{}, false
@@ -231,7 +231,7 @@ func parseIPListLine(ctx context.Context, line string) (IpListElement, bool) {
 	}, true
 }
 
-func loadIPList(ctx context.Context, filePath string) []IpListElement {
+func loadIPList(ctx context.Context, filePath, dotServer string) []IpListElement {
 	file, err := os.Open(filePath)
 	if err != nil {
 		fmt.Println("Error opening file:", err)
@@ -248,7 +248,7 @@ func loadIPList(ctx context.Context, filePath string) []IpListElement {
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
 		line := scanner.Text()
-		if ipElem, ok := parseIPListLine(ctx, line); ok {
+		if ipElem, ok := parseIPListLine(ctx, line, dotServer); ok {
 			ipList = append(ipList, ipElem)
 		} else if strings.TrimSpace(line) != "" {
 			fmt.Printf("Ignoring invalid line: %s\n", line)
@@ -297,6 +297,7 @@ func buildFileTraceConfig(params ParamsFastTrace, tracerouteMethod trace.Method,
 		ParallelRequests: 18,
 		RDNS:             params.RDNS,
 		AlwaysWaitRDNS:   params.AlwaysWaitRDNS,
+		PTRResolver:      util.NewPTRResolver(params.Dot),
 		PacketInterval:   100,
 		TTLInterval:      500,
 		IPGeoSource:      fastTraceGeoSource(params),
@@ -457,6 +458,7 @@ func (f *FastTracer) tracert(location string, ispCollection ISPCollection) {
 		ParallelRequests: 18,
 		RDNS:             f.ParamsFastTrace.RDNS,
 		AlwaysWaitRDNS:   f.ParamsFastTrace.AlwaysWaitRDNS,
+		PTRResolver:      util.NewPTRResolver(f.ParamsFastTrace.Dot),
 		PacketInterval:   100,
 		TTLInterval:      500,
 		IPGeoSource:      fastTraceGeoSource(f.ParamsFastTrace),
@@ -530,7 +532,7 @@ func testFile(paramsFastTrace ParamsFastTrace, traceMode trace.Method) {
 	defer cleanupWS()
 
 	tracerouteMethod := resolveTraceMethod(traceMode)
-	for _, ip := range loadIPList(paramsFastTrace.Context, paramsFastTrace.File) {
+	for _, ip := range loadIPList(paramsFastTrace.Context, paramsFastTrace.File, paramsFastTrace.Dot) {
 		runFileTraceTarget(paramsFastTrace, tracerouteMethod, ip)
 	}
 }

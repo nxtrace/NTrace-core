@@ -238,6 +238,11 @@ func (s *Service) MTUTrace(ctx context.Context, req MTUTraceRequest) (MTUTraceRe
 	}); err != nil {
 		return MTUTraceResponse{}, err
 	}
+	dotServer, err := util.NormalizeDoTServer(req.DotServer)
+	if err != nil {
+		return MTUTraceResponse{}, fmt.Errorf("dot_server: %w", err)
+	}
+	req.DotServer = dotServer
 	start := time.Now()
 	_, needsNextTraceAPIV3 := resolveMTUDataProvider(req.DataProvider)
 	return withServiceRuntime(ctx, runtimeOptions{
@@ -351,6 +356,11 @@ func (s *Service) prepareTrace(ctx context.Context, req TraceRequest) (*traceSet
 	if req.TOS != nil && (*req.TOS < 0 || *req.TOS > 255) {
 		return nil, errors.New("tos must be within range 0-255")
 	}
+	dotServer, err := util.NormalizeDoTServer(req.DotServer)
+	if err != nil {
+		return nil, fmt.Errorf("dot_server: %w", err)
+	}
+	req.DotServer = dotServer
 
 	target, err := normalizeTarget(req.Target)
 	if err != nil {
@@ -361,7 +371,7 @@ func (s *Service) prepareTrace(ctx context.Context, req TraceRequest) (*traceSet
 		return nil, err
 	}
 	dataProvider, needsNextTraceAPIV3 := resolveDataProvider(&req)
-	ip, err := traceTargetLookupFn(ctx, target, resolveIPVersion(req), strings.ToLower(req.DotServer), true)
+	ip, err := traceTargetLookupFn(ctx, target, resolveIPVersion(req), req.DotServer, true)
 	if err != nil {
 		return nil, err
 	}
@@ -396,7 +406,7 @@ func (s *Service) buildMTUConfig(ctx context.Context, req MTUTraceRequest) (mtut
 	if err != nil {
 		return mtutrace.Config{}, err
 	}
-	ip, err := traceTargetLookupFn(ctx, target, resolveMTUIPVersion(req), strings.ToLower(req.DotServer), true)
+	ip, err := traceTargetLookupFn(ctx, target, resolveMTUIPVersion(req), req.DotServer, true)
 	if err != nil {
 		return mtutrace.Config{}, err
 	}
@@ -440,6 +450,7 @@ func (s *Service) buildMTUConfig(ctx context.Context, req MTUTraceRequest) (mtut
 		TTLInterval:    time.Duration(positiveOrDefault(req.TTLIntervalMs, defaultTTLIntervalMs)) * time.Millisecond,
 		RDNS:           !req.DisableRDNS,
 		AlwaysWaitRDNS: req.AlwaysRDNS,
+		PTRResolver:    util.NewPTRResolver(req.DotServer),
 		IPGeoSource:    session.Source,
 		Lang:           normalizeLanguage(req.Language),
 		DN42:           descriptor.Namespace == ipgeo.SourceNamespaceDN42,
@@ -611,6 +622,7 @@ func buildTraceConfig(req TraceRequest, method trace.Method, ip net.IP, provider
 		RefreshIPGeoSource: session.Refresh,
 		RDNS:               !req.DisableRDNS,
 		AlwaysWaitRDNS:     req.AlwaysRDNS,
+		PTRResolver:        util.NewPTRResolver(req.DotServer),
 		PacketInterval:     positiveOrDefault(req.PacketInterval, defaultPacketIntervalMs),
 		TTLInterval:        positiveOrDefault(req.TTLInterval, defaultTTLIntervalMs),
 		Lang:               normalizeLanguage(req.Language),

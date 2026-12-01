@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/nxtrace/NTrace-core/ipgeo"
+	"github.com/nxtrace/NTrace-core/util"
 )
 
 func TestEnrichHopMetadataGeoSuccess(t *testing.T) {
@@ -73,7 +74,7 @@ func TestEnrichHopMetadataDisableGeoIPReturnsNoGeo(t *testing.T) {
 
 func TestEnrichHopMetadataRDNSOnly(t *testing.T) {
 	origLookup := mtuLookupAddr
-	mtuLookupAddr = func(context.Context, string) ([]string, error) {
+	mtuLookupAddr = func(*util.PTRResolver, context.Context, string) ([]string, error) {
 		return []string{"one.one.one.one."}, nil
 	}
 	defer func() { mtuLookupAddr = origLookup }()
@@ -94,7 +95,7 @@ func TestEnrichHopMetadataRDNSOnly(t *testing.T) {
 
 func TestEnrichHopMetadataRDNSOnlyWithoutAlwaysWaitStillSetsHostname(t *testing.T) {
 	origLookup := mtuLookupAddr
-	mtuLookupAddr = func(context.Context, string) ([]string, error) {
+	mtuLookupAddr = func(*util.PTRResolver, context.Context, string) ([]string, error) {
 		return []string{"resolver.example.com."}, nil
 	}
 	defer func() { mtuLookupAddr = origLookup }()
@@ -114,7 +115,7 @@ func TestEnrichHopMetadataRDNSOnlyWithoutAlwaysWaitStillSetsHostname(t *testing.
 
 func TestEnrichHopMetadataAlwaysWaitRDNSWaitsForPTR(t *testing.T) {
 	origLookup := mtuLookupAddr
-	mtuLookupAddr = func(context.Context, string) ([]string, error) {
+	mtuLookupAddr = func(*util.PTRResolver, context.Context, string) ([]string, error) {
 		time.Sleep(20 * time.Millisecond)
 		return []string{"resolver.example.com."}, nil
 	}
@@ -161,7 +162,7 @@ func TestEnrichHopMetadataGeoTimeout(t *testing.T) {
 func TestEnrichHopMetadataCancelStopsWaitingForPTR(t *testing.T) {
 	origLookup := mtuLookupAddr
 	blocked := make(chan struct{})
-	mtuLookupAddr = func(ctx context.Context, ip string) ([]string, error) {
+	mtuLookupAddr = func(_ *util.PTRResolver, ctx context.Context, ip string) ([]string, error) {
 		close(blocked)
 		<-ctx.Done()
 		return nil, ctx.Err()

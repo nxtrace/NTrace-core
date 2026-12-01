@@ -2,7 +2,6 @@ package reporter
 
 import (
 	"fmt"
-	"net"
 	"strings"
 	"sync"
 
@@ -15,10 +14,16 @@ type Reporter interface {
 }
 
 func New(rs *trace.Result, ip string) Reporter {
+	return NewWithConfig(rs, ip, trace.Config{RDNS: true})
+}
+
+// NewWithConfig uses the trace's PTR configuration for route reporting.
+func NewWithConfig(rs *trace.Result, ip string, cfg trace.Config) Reporter {
 	experimentTag()
 	r := reporter{
 		routeResult: rs,
 		targetIP:    ip,
+		config:      cfg,
 	}
 	return &r
 }
@@ -29,6 +34,7 @@ type reporter struct {
 	routeReport     map[uint16][]routeReportNode
 	routeReportLock sync.Mutex
 	routeResult     *trace.Result
+	config          trace.Config
 	wg              sync.WaitGroup
 }
 
@@ -43,11 +49,11 @@ func experimentTag() {
 	fmt.Println("Route-Path 功能实验室")
 }
 
-func (r *reporter) generateRouteReportNode(ip string, ipGeoData ipgeo.IPGeoData, ttl uint16) {
+func (r *reporter) generateRouteReportNode(ip, hostname string, ipGeoData ipgeo.IPGeoData, ttl uint16) {
 	defer r.wg.Done()
 
 	node := routeReportNode{
-		ix:  routeReportNodeIX(ip, ipGeoData),
+		ix:  r.routeReportNodeIX(ip, hostname, ipGeoData),
 		asn: routeReportNodeASN(ip, ipGeoData),
 		isp: routeReportNodeISP(ipGeoData),
 	}
@@ -62,12 +68,20 @@ func (r *reporter) generateRouteReportNode(ip string, ipGeoData ipgeo.IPGeoData,
 	r.appendRouteReportNode(ttl, node)
 }
 
-func routeReportNodeIX(ip string, ipGeoData ipgeo.IPGeoData) bool {
-	ptr, err := net.LookupAddr(ip)
-	if err == nil && len(ptr) > 0 && strings.Contains(strings.ToLower(ptr[0]), "ix") {
+func (r *reporter) routeReportNodeIX(ip, hostname string, ipGeoData ipgeo.IPGeoData) bool {
+	if routeReportContainsIX(ipGeoData.Isp) || routeReportContainsIX(ipGeoData.Owner) {
 		return true
 	}
-	return routeReportContainsIX(ipGeoData.Isp) || routeReportContainsIX(ipGeoData.Owner)
+	if !r.config.RDNS {
+		return false
+	}
+	if hostname == "" {
+		ptr, err := r.config.PTRResolver.LookupAddr(r.config.Context, ip)
+		if err == nil && len(ptr) > 0 {
+			hostname = ptr[0]
+		}
+	}
+	return strings.Contains(strings.ToLower(hostname), "ix")
 }
 
 func routeReportContainsIX(value string) bool {
@@ -117,7 +131,7 @@ func (r *reporter) InitialBaseData() Reporter {
 			if traceHop.Success && traceHop.Geo != nil {
 				currentIP := traceHop.Address.String()
 				r.wg.Add(1)
-				go r.generateRouteReportNode(currentIP, *traceHop.Geo, i)
+				go r.generateRouteReportNode(currentIP, traceHop.Hostname, *traceHop.Geo, i)
 			}
 		}
 	}

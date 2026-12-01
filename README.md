@@ -474,6 +474,17 @@ nexttrace --udp --port 5353 1.0.0.1
 nexttrace --tcp --source-port 14514 www.bing.com
 ```
 
+#### DNS resolution during a trace
+
+`--dot-server` selects a DNS-over-TLS server for target names, hop PTR records, and GeoIP service names. Use `dnssb`, `aliyun`, `dnspod`, `google`, `cloudflare`, or a custom hostname or IP. The default port is 853. Put brackets around an IPv6 address when supplying a port. The server certificate must match the hostname or IP you enter and chain to a trusted root.
+
+```shell
+nexttrace -a --dot-server dns.corp.example router.corp.example
+nexttrace -a --dot-server '[fd00::53]:8853' 10.0.0.1
+```
+
+By default, NextTrace uses Go's system resolver selection. For split DNS, configure your system to route the relevant reverse zone (`in-addr.arpa` or `ip6.arpa`) to the internal DNS server. Linux release builds use the resolvers in `/etc/resolv.conf`, which can include the systemd-resolved stub at `127.0.0.53`. If explicit DoT fails, hop output can show the IP alone and GeoIP DNS can fall back to the system resolver.
+
 #### `NextTrace` also supports a standalone DNS client mode
 
 The full `nexttrace` flavor provides a q-compatible DNS client through a NextTrace-owned adapter over the public packages of [natesales/q v0.19.12](https://github.com/natesales/q/releases/tag/v0.19.12). `-l` / `--dns` must be the first argument; everything after it uses q-style flags and positional arguments.
@@ -968,8 +979,7 @@ usage: nexttrace [-h|--help] [-4|--ipv4] [-6|--ipv6] [-T|--tcp] [-U|--udp]
                  "<value>"] [--listen "<value>"] [--deploy-token "<value>"]
                  [--mcp] [--deploy] [-z|--send-time <integer>] [-i|--ttl-time
                  <integer>] [--timeout <integer>] [--psize <integer>] [-Q|--tos
-                 <integer>] [--dot-server
-                 (dnssb|aliyun|dnspod|google|cloudflare)] [-g|--language
+                 <integer>] [--dot-server "<value>"] [-g|--language
                  (en|cn)] [-C|--no-color] [--from "<value>"] [-t|--mtr] [--no-mtr-summary]
                  [-r|--report] [-w|--wide] [--show-ips] [--mtr-columns <string>] [-y|--ipinfo <integer>]
                  [--mtr-record "<value>"] [--file "<value>"] [TARGET "<value>"]
@@ -1092,8 +1102,9 @@ Arguments:
   -Q  --tos                          Set the full 8-bit IP type-of-service /
                                      traffic class [0-255]: DSCP*4+ECN (DSCP
                                      46, ECN 0 = 184). Default: 0
-      --dot-server                   Use DoT Server for DNS Parse [dnssb,
-                                     aliyun, dnspod, google, cloudflare]
+      --dot-server                   DoT resolver (dnssb, aliyun, dnspod,
+                                     google, cloudflare, or host[:port],
+                                     default port 853) for target, PTR and GeoIP DNS
   -g  --language                     Choose the language for displaying [en,
                                      cn]. Default: cn
   -C  --no-color                     Disable Colorful Output
