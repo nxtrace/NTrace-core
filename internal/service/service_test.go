@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"sort"
@@ -81,6 +82,58 @@ func TestMCPTracerouteServiceResponseCanonicalizesLegacyProvider(t *testing.T) {
 	}
 	if response.DataProvider != ipgeo.NextTraceAPIProvider {
 		t.Fatalf("data_provider = %q, want %q", response.DataProvider, ipgeo.NextTraceAPIProvider)
+	}
+}
+
+func TestMCPRequestsCarryPTRSettingsToProbeConfig(t *testing.T) {
+	defer stubServiceRuntimeForTests(t)()
+	var mtrPTR *util.PTRResolver
+	runMTRFn = func(_ context.Context, _ trace.Method, cfg trace.Config, _ trace.MTROptions, _ trace.MTROnSnapshot) error {
+		if !cfg.RDNS || cfg.PTRResolver == nil {
+			t.Fatal("MTR request did not enable its PTR resolver")
+		}
+		mtrPTR = cfg.PTRResolver
+		return nil
+	}
+	svc := New()
+	_, err := svc.MTRReport(t.Context(), MTRReportRequest{TraceRequest: TraceRequest{
+		Target: "127.0.0.1", DataProvider: "disable-geoip", DotServer: "first.example:8853",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, disableRDNS := range []bool{false, true} {
+		cfg, err := svc.buildMTUConfig(t.Context(), MTUTraceRequest{
+			Target: "127.0.0.1", SourceAddress: "127.0.0.1", DataProvider: "disable-geoip",
+			DotServer: "second.example:8853", DisableRDNS: disableRDNS,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.RDNS != !disableRDNS {
+			t.Fatalf("MTU RDNS = %v with disable_rdns = %v", cfg.RDNS, disableRDNS)
+		}
+		if cfg.RDNS && (cfg.PTRResolver == nil || cfg.PTRResolver == mtrPTR) {
+			t.Fatal("MTU request did not receive its own PTR resolver")
+		}
+	}
+}
+
+func TestMCPRejectsInvalidDoTBeforeLiteralTargetLookup(t *testing.T) {
+	previous := traceTargetLookupFn
+	t.Cleanup(func() { traceTargetLookupFn = previous })
+	traceTargetLookupFn = func(context.Context, string, string, string, bool) (net.IP, error) {
+		t.Fatal("invalid DoT server reached target lookup")
+		return nil, nil
+	}
+	const invalid = "https://resolver.invalid/dns-query"
+	svc := New()
+	if _, err := svc.prepareTrace(t.Context(), TraceRequest{Target: "127.0.0.1", DotServer: invalid}); err == nil {
+		t.Error("trace accepted invalid DoT server")
+	}
+	if _, err := svc.MTUTrace(t.Context(), MTUTraceRequest{Target: "127.0.0.1", DotServer: invalid}); err == nil {
+		t.Error("MTU accepted invalid DoT server")
 	}
 }
 

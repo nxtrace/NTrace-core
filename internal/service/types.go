@@ -67,7 +67,7 @@ type TraceRequest struct {
 	IPv6Only         bool   `json:"ipv6_only,omitempty" jsonschema:"Force IPv6 target resolution"`
 	DataProvider     string `json:"data_provider,omitempty" jsonschema:"GeoIP provider name; use NextTrace-API for the official API"`
 	PowProvider      string `json:"pow_provider,omitempty" jsonschema:"PoW provider for NextTrace API v3"`
-	DotServer        string `json:"dot_server,omitempty" jsonschema:"DoT server for target and GeoIP DNS resolution"`
+	DotServer        string `json:"dot_server,omitempty" jsonschema:"DoT endpoint (preset or host[:port]) for target names, hop PTR records and GeoIP DNS"`
 	DisableRDNS      bool   `json:"disable_rdns,omitempty" jsonschema:"Disable reverse DNS lookup"`
 	AlwaysRDNS       bool   `json:"always_rdns,omitempty" jsonschema:"Wait for reverse DNS whenever possible"`
 	DisableMaptrace  bool   `json:"disable_maptrace,omitempty" jsonschema:"Disable tracemap URL generation"`
@@ -140,7 +140,7 @@ type MTUTraceRequest struct {
 	IPv4Only      bool   `json:"ipv4_only,omitempty" jsonschema:"Force IPv4 target resolution"`
 	IPv6Only      bool   `json:"ipv6_only,omitempty" jsonschema:"Force IPv6 target resolution"`
 	DataProvider  string `json:"data_provider,omitempty" jsonschema:"GeoIP provider name; use NextTrace-API for the official API"`
-	DotServer     string `json:"dot_server,omitempty" jsonschema:"DoT server"`
+	DotServer     string `json:"dot_server,omitempty" jsonschema:"DoT endpoint (preset or host[:port]) for target names, hop PTR records and GeoIP DNS"`
 	DisableRDNS   bool   `json:"disable_rdns,omitempty" jsonschema:"Disable reverse DNS"`
 	AlwaysRDNS    bool   `json:"always_rdns,omitempty" jsonschema:"Wait for reverse DNS"`
 	Language      string `json:"language,omitempty" jsonschema:"Output language: cn or en"`
@@ -171,7 +171,7 @@ type SpeedTestRequest struct {
 	EndpointIP    string `json:"endpoint_ip,omitempty" jsonschema:"Force endpoint IP"`
 	NoMetadata    bool   `json:"no_metadata,omitempty" jsonschema:"Skip client/server metadata lookup"`
 	Language      string `json:"language,omitempty" jsonschema:"Output language: cn or en"`
-	DotServer     string `json:"dot_server,omitempty" jsonschema:"DoT server for endpoint discovery"`
+	DotServer     string `json:"dot_server,omitempty" jsonschema:"DoT server for endpoint discovery (preset or host[:port])"`
 	SourceAddress string `json:"source_address,omitempty" jsonschema:"Source address for HTTP connections"`
 	SourceDevice  string `json:"source_device,omitempty" jsonschema:"Source device"`
 }

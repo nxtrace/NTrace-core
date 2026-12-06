@@ -135,8 +135,8 @@ func TestLoadRejectsInvalidEndpoint(t *testing.T) {
 }
 
 func TestLoadRejectsInvalidDotServer(t *testing.T) {
-	_, err := Load("--dot-server", "bad")
-	if err == nil || !strings.Contains(err.Error(), "unsupported --dot-server") {
+	_, err := Load("--dot-server", "dns.example:65536")
+	if err == nil || !strings.Contains(err.Error(), "invalid DoT server") {
 		t.Fatalf("Load() error = %v, want dot-server validation", err)
 	}
 }

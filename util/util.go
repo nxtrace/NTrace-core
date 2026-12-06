@@ -26,7 +26,6 @@ var SrcDev string
 var SrcPort int
 var DstIP string
 var PowProviderParam = ""
-var rDNSCache sync.Map
 var UserAgent = fmt.Sprintf("NextTrace %s/%s/%s", config.Version, runtime.GOOS, runtime.GOARCH)
 var cachedLocalIP net.IP
 var cachedLocalPort int
@@ -37,14 +36,7 @@ var localIPv6Once sync.Once
 
 const dnsLookupTimeout = 5 * time.Second
 
-type addrLookupResolver interface {
-	LookupAddr(ctx context.Context, addr string) ([]string, error)
-}
-
-var (
-	domainResolverFactory                    = resolverFactory
-	rdnsResolver          addrLookupResolver = net.DefaultResolver
-)
+var domainResolverFactory = resolverFactory
 
 func IsIPv6(ip net.IP) bool {
 	return ip != nil && ip.To4() == nil && ip.To16() != nil
@@ -69,38 +61,6 @@ func AddrIP(a net.Addr) net.IP {
 
 func RandomPortEnabled() bool {
 	return EnvRandomPort || SrcPort == -1
-}
-
-func LookupAddr(addr string) ([]string, error) {
-	return LookupAddrWithContext(context.Background(), addr)
-}
-
-func LookupAddrWithContext(ctx context.Context, addr string) ([]string, error) {
-	// 如果在缓存中找到，直接返回
-	if hostname, ok := rDNSCache.Load(addr); ok {
-		//fmt.Println("hit rDNSCache for", addr, hostname)
-		if s, ok := hostname.(string); ok {
-			return []string{s}, nil
-		}
-	}
-
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	child, cancel := context.WithTimeout(ctx, dnsLookupTimeout)
-	defer cancel()
-
-	// 如果缓存中未找到，进行 DNS 查询
-	names, err := rdnsResolver.LookupAddr(child, addr)
-	if err != nil {
-		return nil, err
-	}
-
-	// 将查询结果存入缓存
-	if len(names) > 0 {
-		rDNSCache.Store(addr, names[0])
-	}
-	return names, nil
 }
 
 // getLocalIPPort（仅用于 IPv4）：
@@ -389,20 +349,10 @@ func ReadStdinLine(ctx context.Context) (string, error) {
 }
 
 func resolverFactory(dotServer string) hostLookupResolver {
-	switch dotServer {
-	case "dnssb":
-		return DNSSB()
-	case "aliyun":
-		return Aliyun()
-	case "dnspod":
-		return Dnspod()
-	case "google":
-		return Google()
-	case "cloudflare":
-		return Cloudflare()
-	default:
-		return newUDPResolver()
+	if resolver := ResolverForDot(dotServer); resolver != nil {
+		return resolver
 	}
+	return net.DefaultResolver
 }
 
 func lookupIPs(ctx context.Context, resolver hostLookupResolver, host string) ([]net.IP, error) {
@@ -423,6 +373,10 @@ func lookupIPs(ctx context.Context, resolver hostLookupResolver, host string) ([
 // ResolveTargetIPs returns all target addresses without prompting or printing.
 // The caller owns the deadline. Target DoT failures do not fall back to DNS.
 func ResolveTargetIPs(ctx context.Context, host, dotServer string) ([]net.IP, error) {
+	dotServer, err := NormalizeDoTServer(dotServer)
+	if err != nil {
+		return nil, err
+	}
 	if ip := net.ParseIP(host); ip != nil {
 		return []net.IP{ip}, nil
 	}

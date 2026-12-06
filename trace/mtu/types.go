@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/nxtrace/NTrace-core/ipgeo"
+	"github.com/nxtrace/NTrace-core/util"
 )
 
 type Event string
@@ -40,6 +41,7 @@ type Config struct {
 	TTLInterval    time.Duration
 	RDNS           bool
 	AlwaysWaitRDNS bool
+	PTRResolver    *util.PTRResolver
 	IPGeoSource    ipgeo.Source
 	Lang           string
 	DN42           bool

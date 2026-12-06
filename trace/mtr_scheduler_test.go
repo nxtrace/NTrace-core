@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/nxtrace/NTrace-core/ipgeo"
+	"github.com/nxtrace/NTrace-core/util"
 )
 
 // ---------------------------------------------------------------------------
@@ -1148,7 +1149,7 @@ func TestScheduler_AsyncMetadataGeoPatchesBeforeBlockedRDNS(t *testing.T) {
 	ptrStarted := make(chan struct{})
 	var releaseOnce sync.Once
 	var ptrStartedOnce sync.Once
-	lookupMTRPTR = func(ctx context.Context, _ string) []string {
+	lookupMTRPTR = func(ctx context.Context, _ string, _ *util.PTRResolver) []string {
 		ptrStartedOnce.Do(func() { close(ptrStarted) })
 		select {
 		case <-releasePTR:
@@ -1223,7 +1224,7 @@ func TestScheduler_AsyncMetadataDN42GeoWaitsForHost(t *testing.T) {
 	t.Cleanup(ClearCaches)
 
 	oldLookupPTR := lookupMTRPTR
-	lookupMTRPTR = func(_ context.Context, _ string) []string {
+	lookupMTRPTR = func(_ context.Context, _ string, _ *util.PTRResolver) []string {
 		return []string{"router.dn42."}
 	}
 	t.Cleanup(func() {
@@ -1289,7 +1290,7 @@ func TestScheduler_AsyncMetadataDN42EmptyHostFallsBackToIPGeo(t *testing.T) {
 	t.Cleanup(ClearCaches)
 
 	oldLookupPTR := lookupMTRPTR
-	lookupMTRPTR = func(_ context.Context, _ string) []string {
+	lookupMTRPTR = func(_ context.Context, _ string, _ *util.PTRResolver) []string {
 		return nil
 	}
 	t.Cleanup(func() {
@@ -1838,7 +1839,7 @@ func TestScheduler_AsyncMetadataHostRetriesAfterCooldown(t *testing.T) {
 	oldLookupPTR := lookupMTRPTR
 	var lookupCount int32
 	failures := int32(mtrAsyncMetadataMaxRetries + 1)
-	lookupMTRPTR = func(_ context.Context, _ string) []string {
+	lookupMTRPTR = func(_ context.Context, _ string, _ *util.PTRResolver) []string {
 		if atomic.AddInt32(&lookupCount, 1) <= failures {
 			return nil
 		}
@@ -1986,7 +1987,7 @@ func TestScheduler_AsyncMetadataUsesGeoTimeoutFloor(t *testing.T) {
 
 func TestScheduler_AsyncMetadataGeoFailureDoesNotBlockHostPatch(t *testing.T) {
 	oldLookupPTR := lookupMTRPTR
-	lookupMTRPTR = func(_ context.Context, _ string) []string {
+	lookupMTRPTR = func(_ context.Context, _ string, _ *util.PTRResolver) []string {
 		return []string{"dns.example."}
 	}
 	t.Cleanup(func() {
@@ -2040,7 +2041,7 @@ func TestScheduler_AsyncMetadataGeoFailureDoesNotBlockHostPatch(t *testing.T) {
 
 func TestScheduler_AsyncMetadataHostFailureDoesNotBlockGeoPatch(t *testing.T) {
 	oldLookupPTR := lookupMTRPTR
-	lookupMTRPTR = func(_ context.Context, _ string) []string {
+	lookupMTRPTR = func(_ context.Context, _ string, _ *util.PTRResolver) []string {
 		return nil
 	}
 	t.Cleanup(func() {

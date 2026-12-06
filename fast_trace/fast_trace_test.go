@@ -248,6 +248,36 @@ func TestFastTraceNilResultDoesNotPanicOrWriteStopReason(t *testing.T) {
 	}
 }
 
+func TestFileTraceResolvesDomainWithConfiguredDoT(t *testing.T) {
+	const host, dotServer = "router.example.test", "dns.example.test:8853"
+	path := filepath.Join(t.TempDir(), "targets.txt")
+	if err := os.WriteFile(path, []byte(host+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	previousLookup, previousTrace := fastTraceDomainLookupFn, fastTraceTracerouteFn
+	t.Cleanup(func() {
+		fastTraceDomainLookupFn, fastTraceTracerouteFn = previousLookup, previousTrace
+	})
+	wantIP := net.ParseIP("192.0.2.1")
+	fastTraceDomainLookupFn = func(_ context.Context, target, _, server string, _ bool) (net.IP, error) {
+		if target != host || server != dotServer {
+			t.Fatalf("lookup target = %q, server = %q; want %q, %q", target, server, host, dotServer)
+		}
+		return wantIP, nil
+	}
+	var tracedIP net.IP
+	fastTraceTracerouteFn = func(_ trace.Method, conf trace.Config) (*trace.Result, error) {
+		tracedIP = conf.DstIP
+		return &trace.Result{}, nil
+	}
+
+	FastTest(trace.ICMPTrace, ParamsFastTrace{Context: t.Context(), File: path, Dot: dotServer, RuntimePrepared: true})
+	if !tracedIP.Equal(wantIP) {
+		t.Fatalf("trace destination = %v, want %v", tracedIP, wantIP)
+	}
+}
+
 func TestFileTraceWritesStopReasonForEveryTarget(t *testing.T) {
 	previousTraceroute := fastTraceTracerouteFn
 	previousOutput := color.Output

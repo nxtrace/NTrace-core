@@ -393,6 +393,15 @@ func TestMCPStructuredContentGolden(t *testing.T) {
 		Tool              string          `json:"tool"`
 		StructuredContent json.RawMessage `json:"structured_content"`
 	}
+	// Compare JSON values without depending on how the SDK represents numbers
+	// in Go. UseNumber preserves precision while decoding both representations.
+	decode := func(data []byte) (any, error) {
+		var value any
+		d := json.NewDecoder(bytes.NewReader(data))
+		d.UseNumber()
+		err := d.Decode(&value)
+		return value, err
+	}
 	contracts := make([]contract, 0, 3)
 	for _, name := range []string{"nexttrace_traceroute", "nexttrace_mtr_report", "nexttrace_mtr_raw"} {
 		result, err := session.CallTool(ctx, &mcp.CallToolParams{
@@ -403,11 +412,19 @@ func TestMCPStructuredContentGolden(t *testing.T) {
 			t.Fatalf("CallTool(%s): %v", name, err)
 		}
 		payload := capture.takeStructuredContent(t)
-		var decoded any
-		if err := json.Unmarshal(payload, &decoded); err != nil {
+		decoded, err := decode(payload)
+		if err != nil {
 			t.Fatalf("decode wire structuredContent for %s: %v", name, err)
 		}
-		if !reflect.DeepEqual(decoded, result.StructuredContent) {
+		sdkPayload, err := json.Marshal(result.StructuredContent)
+		if err != nil {
+			t.Fatalf("encode SDK structuredContent for %s: %v", name, err)
+		}
+		sdkDecoded, err := decode(sdkPayload)
+		if err != nil {
+			t.Fatalf("decode SDK structuredContent for %s: %v", name, err)
+		}
+		if !reflect.DeepEqual(decoded, sdkDecoded) {
 			t.Fatalf("wire and SDK structuredContent differ for %s", name)
 		}
 		contracts = append(contracts, contract{Tool: name, StructuredContent: payload})

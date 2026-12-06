@@ -140,6 +140,11 @@ func normalizeTraceRequest(req *traceRequest) (int, error) {
 	if req.TOS != nil && (*req.TOS < 0 || *req.TOS > 255) {
 		return http.StatusBadRequest, errors.New("tos must be within range 0-255")
 	}
+	dotServer, err := util.NormalizeDoTServer(req.DotServer)
+	if err != nil {
+		return http.StatusBadRequest, fmt.Errorf("dot_server: %w", err)
+	}
+	req.DotServer = dotServer
 	return 0, nil
 }
 
@@ -247,7 +252,7 @@ func prepareTrace(ctx context.Context, req traceRequest) (*traceExecution, int, 
 	exec.Method = protocol.method
 
 	dataProvider, needsNextTraceAPIV3 := resolveTraceDataProvider(&exec.Req)
-	ip, err := traceDomainLookupFn(ctx, target, resolveTraceIPVersion(exec.Req), strings.ToLower(exec.Req.DotServer), true)
+	ip, err := traceDomainLookupFn(ctx, target, resolveTraceIPVersion(exec.Req), exec.Req.DotServer, true)
 	if err != nil {
 		return nil, http.StatusInternalServerError, err
 	}
@@ -434,6 +439,7 @@ func buildTraceConfig(req traceRequest, method trace.Method, ip net.IP, dataProv
 		RefreshIPGeoSource: session.Refresh,
 		RDNS:               !req.DisableRDNS,
 		AlwaysWaitRDNS:     alwaysWait,
+		PTRResolver:        util.NewPTRResolver(req.DotServer),
 		PacketInterval:     req.PacketInterval,
 		TTLInterval:        req.TTLInterval,
 		Lang:               lang,
